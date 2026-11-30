@@ -9,6 +9,24 @@
 	 * Command to generate a new bearer token
 	 * curl -X POST https://login.tritondigital.com/authenticate  -H 'Authorization: Basic <BASE64 ENCODE OF USERNAME:PASSWORD>' -H "Content-Type: application/json"
 	 */
+	$wcm_bearer = '';
+	$wcm_count = 0;
+	while ( empty( $wcm_bearer ) || $wcm_count < 3 ) {
+		$triton_context = stream_context_create( [ 'http' => [ 'method' => 'POST', 'header' => "Authorization: Basic " . base64_encode( WCM_USER . ":" . WCM_PASSWORD ) . "\r\nContent-Type: application/json\r\n" ] ] );
+		$triton_auth = file_get_contents( 'https://login.tritondigital.com/authenticate', false, $triton_context );
+		if ( $triton_auth !== false ) {
+			$triton_json = json_decode( $triton_auth, true );
+			if ( $triton_json['status'] === 200 ) {
+				$wcm_bearer = $triton_json['token'];
+			}
+		}
+		$wcm_count++;
+	}
+	if ( empty( $wcm_bearer ) ) {
+		echo FG_BR_RED . BG_BLACK . FS_BOLD . "Error retrieving bearer token from Triton." . RESET_ALL . PHP_EOL;
+		echo $triton_auth . PHP_EOL;
+		die;
+	}
 	$wcm_base = 'https://wcm.api.tritondigital.com/';
 	$wcm_data = [
 		'listeners' => [
@@ -31,7 +49,7 @@
 		$get_context = stream_context_create([
 			'http' => [
 				'method' => 'GET',
-				'header' => "Authorization: Bearer " . WCM_BEARER . "\r\n"
+				'header' => "Authorization: Bearer " . $wcm_bearer . "\r\n"
 			]
 		]);
 		for ( $i = $startu; $i < $endu; ) {
